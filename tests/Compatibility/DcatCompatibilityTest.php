@@ -1,0 +1,239 @@
+<?php
+
+namespace Dcat\Admin\Tests\Compatibility;
+
+use Dcat\Admin\Extend\Manager;
+use Dcat\Admin\Extend\VersionManager;
+use Dcat\Admin\Grid;
+use Dcat\Admin\Grid\Column;
+use Dcat\Admin\Grid\Displayers\Image;
+use Dcat\Admin\Http\Controllers\MenuController;
+use Dcat\Admin\Layout\Menu as MenuBuilder;
+use Dcat\Admin\Models\Menu;
+use Dcat\Admin\Models\Permission;
+use Dcat\Admin\Models\Role;
+use Dcat\Admin\Show;
+use Dcat\Admin\Show\Field;
+use Dcat\Admin\Support\Helper;
+use Dcat\Admin\Widgets\Dump;
+use Illuminate\Cache\FileStore;
+use Illuminate\Cache\Repository;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Fluent;
+use Orchestra\Testbench\TestCase;
+
+class DcatCompatibilityTest extends TestCase
+{
+    protected function getPackageProviders($app)
+    {
+        return [\Dcat\Admin\AdminServiceProvider::class];
+    }
+
+    protected function defineEnvironment($app)
+    {
+        $app['config']->set('admin', require __DIR__.'/../../config/admin.php');
+        $app['config']->set('database.default', 'testing');
+        $app['config']->set('database.connections.testing', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+        $app['config']->set('cache.default', 'array');
+        $app['config']->set('session.driver', 'array');
+        $app['config']->set('app.key', 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
+    }
+
+    public function testExtensionUpgradeExcludesInstalledVersionAndPreservesUnknownVersions()
+    {
+        $manager = new class(new Manager($this->app)) extends VersionManager {
+            public function getFileVersions($name)
+            {
+                return ['1.0.0' => ['first'], '1.1.0' => ['second'], '2.0.0' => ['third']];
+            }
+        };
+
+        $this->assertSame(['1.1.0', '2.0.0'], array_keys($manager->getNewFileVersions('fixture', '1.0.0')));
+        $this->assertSame(['2.0.0'], array_keys($manager->getNewFileVersions('fixture', '1.1.0')));
+        $this->assertSame([], $manager->getNewFileVersions('fixture', '2.0.0'));
+        $this->assertCount(3, $manager->getNewFileVersions('fixture', '0.9.0'));
+        $this->assertCount(3, $manager->getNewFileVersions('fixture'));
+    }
+
+    public function testJsonFieldEscapesNestedValuesAndKeysWithoutChangingTypes()
+    {
+        $payload = ['<img src=x onerror=alert(1)>' => ['text' => '</pre><script>alert(1)</script>', 'enabled' => true, 'count' => 2, 'missing' => null]];
+        $field = (new Field('payload', 'Payload'))->setParent(new Show([]));
+        $html = (string) $field->value(json_encode($payload))->json()->render();
+        $this->assertStringNotContainsString('<script>', $html);
+        $this->assertStringNotContainsString('<img src=x', $html);
+        $this->assertStringContainsString('&lt;img src=x', $html);
+        $this->assertStringContainsString('&lt;script&gt;', $html);
+        preg_match('/<pre\b[^>]*>(.*?)<\/pre>/s', $html, $match);
+        $this->assertSame($payload, json_decode(html_entity_decode($match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true));
+        $this->assertStringContainsString('&lt;script&gt;', Dump::make('<script>text</script>')->render());
+    }
+
+    public function testImageDisplayEscapesStoredFileUrlAttributes()
+    {
+        $path = "https://example.test/logo.png' onerror='alert(1)";
+        $grid = new Grid([]);
+        $image = new Image($path, $grid, new Column('image', 'Image'), new Fluent());
+        $html = $image->display();
+        $this->assertStringNotContainsString("src='https://example.test/logo.png' onerror=", $html);
+        $this->assertStringContainsString('&#039; onerror=&#039;', $html);
+        $field = (new Field('image', 'Image'))->setParent(new Show([]));
+        $showHtml = (string) $field->value($path)->image()->render();
+        $this->assertStringNotContainsString("src='https://example.test/logo.png' onerror=", $showHtml);
+        $this->assertStringContainsString('&#039; onerror=&#039;', $showHtml);
+    }
+
+    public function testUrlPolicyAllowsLocalAndHttpsPathsAndRejectsExecutableSchemes()
+    {
+        $this->assertSame('/uploads/image.png', Helper::safeImageUrl('/uploads/image.png'));
+        $this->assertSame('https://example.test/a?x=1&y=2', Helper::safeUrl('https://example.test/a?x=1&y=2'));
+        $this->assertSame('data:image/png;base64,aGVsbG8=', Helper::safeImageUrl('data:image/png;base64,aGVsbG8='));
+        foreach (['javascript:alert(1)', " java\nscript:alert(1)", 'javascript&#58;alert(1)', 'java&#x09;script:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox(1)'] as $value) {
+            $this->assertSame('#', Helper::safeUrl($value));
+            $this->assertSame('', Helper::safeImageUrl($value));
+        }
+        $this->assertSame('', Helper::safeImageUrl('data:image/svg+xml;base64,PHN2Zz4='));
+    }
+
+    public function testMenuSidebarAndEditorEscapeStoredTitlesIconsAndUris()
+    {
+        $payload = '<img src=x onerror=alert(1)>';
+        $item = ['id' => 1, 'parent_id' => 0, 'title' => $payload, 'icon' => "x' onmouseover='alert(1)", 'uri' => 'javascript:alert(1)', 'show' => 1];
+        $builder = new class extends MenuBuilder {
+            public function visible($item) { return true; }
+            public function isActive($item, ?string $path = null) { return false; }
+        };
+        $html = view('admin::partials.menu', compact('item', 'builder'))->render();
+        $this->assertStringNotContainsString($payload, $html);
+        $this->assertStringContainsString('&lt;img', $html);
+        $this->assertStringNotContainsString('href="javascript:', $html);
+
+        $controller = new class extends MenuController {
+            public function treeForTest() { return $this->treeView(); }
+        };
+        $tree = $controller->treeForTest();
+        $callback = (new \ReflectionProperty($tree, 'branchCallback'))->getValue($tree);
+        $html = $callback($item);
+        $this->assertStringNotContainsString($payload, $html);
+        $this->assertStringContainsString('&lt;img', $html);
+        $this->assertStringNotContainsString("class='fa x' onmouseover=", $html);
+        $this->assertStringNotContainsString('href="javascript:', $html);
+    }
+
+    public function testExtensionMetadataCannotInjectHtmlAttributesOrJavascriptLinks()
+    {
+        $row = new Fluent([
+            'logo' => "https://example.test/image.png' onerror='alert(1)",
+            'homepage' => 'javascript:alert(1)', 'alias' => '<img src=x onerror=alert(1)>',
+            'new_version' => null, 'version' => null, 'type' => null,
+        ]);
+        $html = view('admin::grid.displayer.extensions.name', [
+            'row' => $row, 'value' => 'local/fixture', 'linkIcon' => 'icon-link',
+            'enableAction' => '', 'disableAction' => '', 'uninstallAction' => '',
+        ])->render();
+        $this->assertStringNotContainsString("src='https://example.test/image.png' onerror=", $html);
+        $this->assertStringNotContainsString("href='javascript:", $html);
+        $this->assertStringNotContainsString('<img src=x', $html);
+        $this->assertStringContainsString('&lt;img src=x', $html);
+    }
+
+    public function testLoginOldUsernameAndValidationMessagesRemainEscaped()
+    {
+        $payload = '"><img src=x onerror=alert(1)>';
+        $session = $this->app['session']->driver();
+        $session->flashInput(['username' => $payload]);
+        $this->app['request']->setLaravelSession($session);
+        $errors = (new \Illuminate\Support\ViewErrorBag())->put('default', new \Illuminate\Support\MessageBag(['username' => $payload]));
+        $html = view('admin::pages.login', compact('errors'))->render();
+        $this->assertStringNotContainsString('<img src=x', $html);
+        $this->assertStringContainsString('&lt;img src=x', $html);
+    }
+
+    public function testMenuAndPermissionOrderingUsesSortableFiveWithoutCrossingParents()
+    {
+        config([
+            'database.default' => 'dcat_compatibility',
+            'database.connections.dcat_compatibility' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''],
+            'admin.database.connection' => 'dcat_compatibility',
+            'admin.menu.cache.enable' => false,
+        ]);
+        foreach (['admin_menu', 'admin_permissions'] as $tableName) {
+            Schema::create($tableName, function (Blueprint $table) {
+                $table->increments('id');
+                $table->unsignedInteger('parent_id')->default(0);
+                $table->integer('order')->default(0);
+                $table->string('title')->nullable();
+                $table->string('name')->nullable();
+                $table->string('slug')->nullable();
+                $table->timestamps();
+            });
+        }
+        foreach ([Menu::class, Permission::class] as $class) {
+            $first = new $class();
+            $first->parent_id = 0;
+            $first->save();
+            $second = new $class();
+            $second->parent_id = 0;
+            $second->save();
+            $child = new $class();
+            $child->parent_id = $first->id;
+            $child->save();
+            $this->assertGreaterThan($first->order, $second->order);
+            $second->moveOrderUp();
+            $this->assertLessThan($first->fresh()->order, $second->fresh()->order);
+            $this->assertSame($first->id, $child->fresh()->parent_id);
+            $this->assertFalse($child->moveOrderUp());
+        }
+    }
+
+    public function testMenuCacheUsesArraysAndRebuildsOnlyItsVersionedNamespace()
+    {
+        $path = sys_get_temp_dir().'/dcat-menu-cache-'.bin2hex(random_bytes(8));
+        $files = new Filesystem();
+        $store = new Repository(new FileStore($files, $path, null, false));
+        config(['admin.menu.cache.enable' => true, 'cache.default' => 'array']);
+        Cache::put('system-setting', ['title' => 'preserve this business setting']);
+        $menu = new class extends Menu {
+            public $fixtureStore;
+            public $fixtureNodes;
+            public $fetchCount = 0;
+            public function getStore() { return $this->fixtureStore; }
+            public function fetchAll() { $this->fetchCount++; return $this->fixtureNodes; }
+            public function fixtureKey() { return $this->getCacheKey(); }
+        };
+        $role = (new Role())->newFromBuilder(['id' => 3, 'name' => 'Reader', 'slug' => 'reader']);
+        $role->setRelation('pivot', $menu->roles()->newExistingPivot(['role_id' => 3, 'menu_id' => 7]));
+        $node = (new Menu())->newFromBuilder(['id' => 7, 'parent_id' => 0, 'order' => 1, 'title' => 'Fixture menu']);
+        $node->setRelation('roles', new Collection([$role]));
+        $permission = (new Permission())->newFromBuilder(['id' => 11, 'slug' => 'read-fixture', 'name' => 'Read fixture']);
+        $permission->setRelation('pivot', $menu->permissions()->newExistingPivot(['permission_id' => 11, 'menu_id' => 7]));
+        $node->setRelation('permissions', new Collection([$permission]));
+        $menu->fixtureStore = $store;
+        $menu->fixtureNodes = new Collection([$node]);
+        $oldKey = str_replace('menus-v2-', 'menus-', $menu->fixtureKey());
+        try {
+            $store->put($oldKey, 'legacy menu cache is isolated');
+            $first = $menu->allNodes();
+            $second = $menu->allNodes();
+            $this->assertSame(1, $menu->fetchCount);
+            $this->assertSame($first->toArray(), $second->toArray());
+            $this->assertSame(3, $second->first()->roles->first()->id);
+            $this->assertSame(7, $second->first()->roles->first()->pivot->menu_id);
+            $this->assertInstanceOf(Role::class, $second->first()->roles->first());
+            $this->assertInstanceOf(Permission::class, $second->first()->permissions->first());
+            $this->assertSame('read-fixture', $second->first()->permissions->first()->slug);
+            $this->assertSame(7, $second->first()->permissions->first()->pivot->menu_id);
+            $data = $store->get($menu->fixtureKey());
+            $this->assertIsArray($data);
+            array_walk_recursive($data, function ($value) { $this->assertFalse(is_object($value)); });
+            $this->assertSame('legacy menu cache is isolated', $store->get($oldKey));
+            $this->assertSame(['title' => 'preserve this business setting'], Cache::get('system-setting'));
+        } finally {
+            $files->deleteDirectory($path);
+        }
+    }
+}

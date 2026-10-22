@@ -1,3 +1,4 @@
+import {escapeHtml, safeUrl, safeImageUrl} from './SafeMarkup';
 
 export default class AddFile {
     constructor(Uploder) {
@@ -9,16 +10,18 @@ export default class AddFile {
         let _this = this,
             parent = _this.uploader,
             showImg = parent.isImage(),
-            size = WebUploader.formatSize(file.size),
+            size = escapeHtml(WebUploader.formatSize(file.size)),
             $li,
             $btns,
-            fileName = file.name || null;
+            fileName = escapeHtml(file.name),
+            fileId = escapeHtml(parent.getFileViewSelector(file.id)),
+            fileType = escapeHtml((file.ext || 'FILE').toUpperCase());
 
         if (showImg) {
-            $li = $(`<li id="${parent.getFileViewSelector(file.id)}" title="${fileName}" >
-                    <p class="file-type">${(file.ext.toUpperCase() || 'FILE')}</p>
+            $li = $(`<li id="${fileId}" title="${fileName}" >
+                    <p class="file-type">${fileType}</p>
                     <p class="imgWrap "></p>
-                    <p class="title" style="">${file.name}</p>
+                    <p class="title" style="">${fileName}</p>
                     <p class="title" style="margin-bottom:20px;">(<b>${size}</b>)</p>
                     </li>`);
 
@@ -33,10 +36,10 @@ export default class AddFile {
                     </div>`).appendTo($li);
         } else {
             $li = $(`
-                    <li id="${parent.getFileViewSelector(file.id)}" title="${file.nam}">
+                    <li id="${fileId}" title="${fileName}">
                     <p class="title" style="display:block">
                         <i class="feather icon-check green _success icon-success"></i>
-                        ${file.name} (${size})
+                        ${fileName} (${size})
                     </p>
                     </li>
                 `);
@@ -123,7 +126,7 @@ export default class AddFile {
             }
 
             if (_this.uploader.helper.isSupportBase64) {
-                img = $('<img src="' + src + '">');
+                img = $('<img>').attr('src', safeImageUrl(src));
                 $wrap.append(img);
             } else {
                 $li.find('.file-type').show();
@@ -240,7 +243,7 @@ export default class AddFile {
 
                     break;
                 case 'download':
-                    window.open($(this).attr('data-id'));
+                    window.open(safeUrl($(this).attr('data-id')));
 
                     break;
             }

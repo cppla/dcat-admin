@@ -1,0 +1,42 @@
+name: PHP 8.3 and Laravel 13 compatibility
+
+on:
+  push:
+    branches: ['codex/laravel13-compat', 'main']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, sqlite3, pdo_sqlite, dom, fileinfo, zip
+          coverage: none
+          tools: composer:v2
+      - name: Install isolated package dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Validate package metadata and advisories
+        run: |
+          composer validate --strict --no-check-version
+          composer audit --abandoned=report
+      - name: Run maintained compatibility suite
+        run: composer test
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/Compatibility/javascript/package-lock.json
+      - name: Build and verify upload assets
+        run: |
+          npm --prefix tests/Compatibility/javascript ci --no-audit --no-fund
+          npm --prefix tests/Compatibility/javascript run build
+          npm --prefix tests/Compatibility/javascript test
+          git diff --exit-code -- resources/dist/dcat/extra/upload.js resources/dist/dcat/extra/upload.js.map

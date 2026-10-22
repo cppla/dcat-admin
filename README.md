@@ -1,3 +1,5 @@
+> **Maintained PHP 8.3 / Laravel 13 fork:** This repository is maintained by cppla from upstream commit `315658a8f9b079a3ff018ad386f3738869cb44bb`. See [UPSTREAM.md](UPSTREAM.md) for local changes, security assessment boundaries, supported versions and the standalone CI commands. The original upstream README below is retained for attribution and general usage; its older framework support claims do not describe this fork.
+
 
 <div align="center">
     <img src="https://cdn.learnku.com/uploads/images/202009/27/38389/WFQxJ7qZ1k.png!large" height="80"> 

@@ -2,6 +2,7 @@
 
 namespace Dcat\Admin\Grid\Displayers;
 
+use Dcat\Admin\Support\Helper;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Facades\Storage;
 
@@ -21,6 +22,8 @@ class Image extends AbstractDisplayer
             } else {
                 $src = Storage::disk(config('admin.upload.disk'))->url($path);
             }
+
+            $src = e(Helper::safeImageUrl($src));
 
             return "<img data-action='preview-img' src='$src' style='max-width:{$width}px;max-height:{$height}px;cursor:pointer' class='img img-thumbnail' />";
         })->implode('&nbsp;');

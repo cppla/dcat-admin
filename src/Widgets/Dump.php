@@ -93,8 +93,12 @@ class Dump extends Widget
             'white-space:pre-wrap;'.($this->maxWidth ? "max-width:{$this->maxWidth};" : '')
         );
 
+        // Dump displays text: escape after JSON encoding so keys and nested values
+        // receive the same protection without changing their underlying types.
+        $content = htmlspecialchars((string) $this->content, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
         return <<<EOF
-<div style="padding:{$this->padding}"><pre class="dump" {$this->formatHtmlAttributes()}>{$this->content}</pre></div>
+<div style="padding:{$this->padding}"><pre class="dump" {$this->formatHtmlAttributes()}>{$content}</pre></div>
 EOF;
     }
 }

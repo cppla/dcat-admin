@@ -1,3 +1,4 @@
+import {escapeHtml, safeUrl, safeImageUrl} from './SafeMarkup';
 
 export default class AddUploadedFile {
     constructor(Uploder) {
@@ -15,33 +16,36 @@ export default class AddUploadedFile {
             parent =  _this.uploader,
             options = parent.options,
             showImg = parent.isImage(),
-            html = "";
+            html = "",
+            serverPath = escapeHtml(file.serverPath),
+            serverId = escapeHtml(file.serverId),
+            serverUrl = escapeHtml(showImg ? safeImageUrl(file.serverUrl) : safeUrl(file.serverUrl));
 
-        html += "<li title='" + file.serverPath + "'>";
+        html += "<li title='" + serverPath + "'>";
 
         if (! showImg && options.sortable) {
             // 文件排序
             html += `
-<p style="right: 65px" class="file-action" data-file-act='order' data-order="1" data-id='${file.serverId}'><i class='feather icon-arrow-up'></i></p>
-<p style="right: 45px" class="file-action" data-file-act='order' data-order="0" data-id='${file.serverId}'><i class='feather icon-arrow-down'></i></p>
+<p style="right: 65px" class="file-action" data-file-act='order' data-order="1" data-id='${serverId}'><i class='feather icon-arrow-up'></i></p>
+<p style="right: 45px" class="file-action" data-file-act='order' data-order="0" data-id='${serverId}'><i class='feather icon-arrow-down'></i></p>
 `;
         }
 
         // 下载
         if (! showImg && options.downloadable) {
             html += `
-<p style="right: 25px" class="file-action" data-file-act='download' data-id='${file.serverUrl}'><i class='feather icon-download-cloud'></i></p>
+<p style="right: 25px" class="file-action" data-file-act='download' data-id='${serverUrl}'><i class='feather icon-download-cloud'></i></p>
 `;
         }
 
         if (showImg) {
-            html += `<p class='imgWrap'><img src='${file.serverUrl}'></p>`
+            html += `<p class='imgWrap'><img src='${serverUrl}'></p>`
         } else if (!options.disabled) {
-            html += `<p class="file-action" data-file-act="delete" data-id="${file.serverId}"><i class="feather icon-trash red-dark"></i></p>`;
+            html += `<p class="file-action" data-file-act="delete" data-id="${serverId}"><i class="feather icon-trash red-dark"></i></p>`;
         }
 
         html += "<p class='title' style=''><i class='feather icon-check text-white icon-success text-white'></i>";
-        html += file.serverPath;
+        html += serverPath;
         html += "</p>";
 
         if (showImg) {
@@ -49,15 +53,15 @@ export default class AddUploadedFile {
             html += "<div class='file-panel' >";
 
             if (!options.disabled) {
-                html += `<a class='btn btn-sm btn-white' data-file-act='deleteurl' data-id='${file.serverId}'><i class='feather icon-trash red-dark' style='font-size:13px'></i></a>`;
+                html += `<a class='btn btn-sm btn-white' data-file-act='deleteurl' data-id='${serverId}'><i class='feather icon-trash red-dark' style='font-size:13px'></i></a>`;
             }
-            html += `<a class='btn btn-sm btn-white' data-file-act='preview' data-url='${file.serverUrl}' ><i class='feather icon-zoom-in'></i></a>`;
+            html += `<a class='btn btn-sm btn-white' data-file-act='preview' data-url='${serverUrl}' ><i class='feather icon-zoom-in'></i></a>`;
 
             if (options.sortable) {
                 // 文件排序
                 html += `
-<a class='btn btn-sm btn-white' data-file-act='order' data-order="1" data-id='${file.serverId}'><i class='feather icon-arrow-up'></i></a>
-<a class='btn btn-sm btn-white' data-file-act='order' data-order="0" data-id='${file.serverId}'><i class='feather icon-arrow-down'></i></a>
+<a class='btn btn-sm btn-white' data-file-act='order' data-order="1" data-id='${serverId}'><i class='feather icon-arrow-up'></i></a>
+<a class='btn btn-sm btn-white' data-file-act='order' data-order="0" data-id='${serverId}'><i class='feather icon-arrow-down'></i></a>
 `;
             }
 
@@ -108,7 +112,7 @@ export default class AddUploadedFile {
 
         if (options.downloadable) {
             html.find('[data-file-act="download"]').click(function () {
-                window.open($(this).attr('data-id'));
+                window.open(safeUrl($(this).attr('data-id')));
             });
         }
 

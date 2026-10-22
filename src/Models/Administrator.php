@@ -4,6 +4,7 @@ namespace Dcat\Admin\Models;
 
 use Dcat\Admin\Traits\HasDateTimeFormatter;
 use Dcat\Admin\Traits\HasPermissions;
+use Dcat\Admin\Support\Helper;
 use Illuminate\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Contracts\Auth\Access\Authorizable;
@@ -62,7 +63,7 @@ class Administrator extends Model implements AuthenticatableContract, Authorizab
                 $avatar = Storage::disk(config('admin.upload.disk'))->url($avatar);
             }
 
-            return $avatar;
+            return Helper::safeImageUrl($avatar);
         }
 
         return admin_asset(config('admin.default_avatar') ?: '@admin/images/default-avatar.jpg');

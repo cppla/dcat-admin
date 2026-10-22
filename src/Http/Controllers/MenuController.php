@@ -8,6 +8,7 @@ use Dcat\Admin\Http\Repositories\Menu;
 use Dcat\Admin\Layout\Column;
 use Dcat\Admin\Layout\Content;
 use Dcat\Admin\Layout\Row;
+use Dcat\Admin\Support\Helper;
 use Dcat\Admin\Tree;
 use Dcat\Admin\Widgets\Box;
 use Dcat\Admin\Widgets\Form as WidgetForm;
@@ -79,13 +80,16 @@ class MenuController extends AdminController
             });
 
             $tree->branch(function ($branch) {
-                $payload = "<i class='fa {$branch['icon']}'></i>&nbsp;<strong>{$branch['title']}</strong>";
+                $icon = e($branch['icon']);
+                $title = e($branch['title']);
+                $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>{$title}</strong>";
 
                 if (! isset($branch['children'])) {
-                    if (url()->isValidUrl($branch['uri'])) {
-                        $uri = $branch['uri'];
+                    $uri = Helper::safeUrl($branch['uri']);
+                    if (url()->isValidUrl($uri)) {
+                        $uri = e($uri);
                     } else {
-                        $uri = admin_base_path($branch['uri']);
+                        $uri = e(admin_base_path($uri));
                     }
 
                     $payload .= "&nbsp;&nbsp;&nbsp;<a href=\"$uri\" class=\"dd-nodrag\">$uri</a>";

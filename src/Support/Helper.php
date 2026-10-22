@@ -19,6 +19,35 @@ use Symfony\Component\Process\Process;
 class Helper
 {
     /**
+     * Restrict URLs rendered in admin links and images to inert local paths or
+     * HTTP(S). HTML attribute escaping is still required by the caller.
+     */
+    public static function safeUrl($url, string $fallback = '#'): string
+    {
+        $url = trim((string) $url);
+        // Blade may preserve existing entities; validate what the browser sees.
+        $normalized = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $normalized = preg_replace('/[\x00-\x20\x7f]+/', '', $normalized);
+
+        if (preg_match('/^[a-z][a-z0-9+.-]*:/i', $normalized)
+            && ! preg_match('#^https?://#i', $normalized)) {
+            return $fallback;
+        }
+
+        return $url;
+    }
+
+    public static function safeImageUrl($url): string
+    {
+        $url = trim((string) $url);
+        if (preg_match('#^data:image/(?:png|jpe?g|gif|webp|bmp|avif);base64,[a-z0-9+/=\r\n]+$#i', $url)) {
+            return $url;
+        }
+
+        return static::safeUrl($url, '');
+    }
+
+    /**
      * @var array
      */
     public static $fileTypes = [

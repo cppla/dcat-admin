@@ -236,6 +236,8 @@ class Field implements Renderable
                     }
                 }
 
+                $src = e(Helper::safeImageUrl($src));
+
                 return "<img data-action='preview-img' src='$src' style='max-width:{$width}px;max-height:{$height}px' class='img' />";
             })->implode('&nbsp;');
         });
@@ -407,13 +409,12 @@ HTML;
         $field = $this;
 
         return $this->unescape()->as(function ($value) use ($field) {
-            $content = is_string($value) ? json_decode($value, true) : $value;
-            if (is_array($content)) {
-                array_walk($content, function (&$v, $k) {
-                    $v = htmlspecialchars($v);
-                });
-            } else {
-                $content = htmlspecialchars($content);
+            $content = $value;
+            if (is_string($value)) {
+                $decoded = json_decode($value, true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $content = $decoded;
+                }
             }
             $field->wrap(false);
 

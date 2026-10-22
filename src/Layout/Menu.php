@@ -273,6 +273,6 @@ class Menu
      */
     public function getUrl($uri)
     {
-        return $uri ? admin_url($uri) : $uri;
+        return $uri ? admin_url(Helper::safeUrl($uri)) : $uri;
     }
 }
