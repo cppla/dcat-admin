@@ -34,9 +34,9 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: tests/Compatibility/javascript/package-lock.json
-      - name: Build and verify upload assets
+      - name: Build and verify maintained frontend assets
         run: |
           npm --prefix tests/Compatibility/javascript ci --no-audit --no-fund
           npm --prefix tests/Compatibility/javascript run build
           npm --prefix tests/Compatibility/javascript test
-          git diff --exit-code -- resources/dist/dcat/extra/upload.js resources/dist/dcat/extra/upload.js.map
+          git diff --exit-code -- resources/assets/dcat/plugins/vendors.min.js resources/dist/dcat/plugins/vendors.min.js resources/dist/dcat/extra/upload.js resources/dist/dcat/extra/upload.js.map

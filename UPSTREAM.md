@@ -6,10 +6,17 @@ This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-a
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Local Composer version: `2.2.3-patch.1`
+- Maintained release version: `2.2.3-patch.2`
 - Supported target for this fork: PHP 8.3 / Laravel 13
 
 The version identifies a compatibility patch line. Its number is not evidence that a security advisory has been resolved. The application should lock the reviewed fork commit in its Composer lock file. Keep this provenance when publishing or updating the fork.
+
+## Release 2.2.3-patch.2
+
+- Replace the actually shipped jQuery 3.4.1 in both vendor source and published bundle with official jQuery 3.7.1. Merely upgrading the npm test helper did not upgrade the application bundle.
+- Add actual vendor DOM regression cases for CVE-2020-11022 / CVE-2020-11023, prototype pollution protection and Bootstrap modal behavior. The main application additionally runs the payloads in offline Chromium against all storefronts and Dcat.
+- Preserve the remaining legacy plugins byte-for-byte. This release does not claim that every historical frontend dependency has been audited or modernized.
+- The already published `2.2.3-patch.1` tag is unchanged.
 
 ## Changes from the fixed upstream commit
 
@@ -33,9 +40,9 @@ composer audit --abandoned=report
 composer test
 ```
 
-The explicit version is needed by the bundled path repository, so validation skips only Composer's recommendation to omit a version field. Dependency vulnerability checks remain enabled. `box/spout`, required by Easy Excel, is abandoned; audit reports that maintenance limitation without classifying it as a fixed security issue.
+The explicit version identifies this maintained compatibility release; consuming applications use a VCS tag and lock the exact commit. Validation skips only Composer's recommendation to omit a version field. Dependency vulnerability checks remain enabled. `box/spout`, required by Easy Excel, is abandoned; audit reports that maintenance limitation without classifying it as a fixed security issue.
 
-To reproduce only the patched uploader bundle, use Node 24.15+ and the isolated, locked build tooling:
+To reproduce the maintained uploader and vendor bundles, use Node 24.15+ and the isolated, locked build tooling:
 
 ```sh
 npm --prefix tests/Compatibility/javascript ci --no-audit --no-fund
@@ -43,7 +50,7 @@ npm --prefix tests/Compatibility/javascript run build
 npm --prefix tests/Compatibility/javascript test
 ```
 
-`build.mjs` uses pinned esbuild 0.28.2 to bundle the existing uploader ES modules into `resources/dist/dcat/extra/upload.js` and its source map. This does not rebuild unrelated legacy webpack assets. CI verifies that rebuilding produces no diff. Publish/synchronize the complete `resources/dist` directory when deploying a new fork revision. Never copy only the PHP files.
+`build.mjs` uses pinned esbuild 0.28.2 to bundle the existing uploader ES modules into `resources/dist/dcat/extra/upload.js` and its source map. It also deterministically assembles the vendor bundle from the official jQuery 3.7.1 bytes and the unchanged non-jQuery plugins, writing both the asset source and published copy. Provenance and hashes are recorded in `resources/assets/dcat/vendor/README.md`. This does not rebuild unrelated legacy webpack assets. CI verifies that rebuilding produces no diff. Publish/synchronize the complete `resources/dist` directory when deploying a new fork revision. Never copy only the PHP files.
 
 The standalone suite uses isolated SQLite and temporary file cache data. It covers version selection, nested JSON, stored image attributes, menu rendering, extension metadata, login old-input escaping, Sortable 5 ordering, and object-free menu cache round trips with roles/permissions/pivots. It does not replace the application's MariaDB/Redis, payment, queue, browser and upgrade regressions. The legacy Dusk tests remain historical source and are not the maintained test gate.
 

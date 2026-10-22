@@ -102,3 +102,29 @@ for (const image of [true, false]) {
 }
 console.log('PASS: stored and new upload names/URLs remain data; executable download schemes blocked; generated bundle loads.');
 window.close();
+
+// Exercise the actual maintained vendor bundle, not the npm test helper alone.
+for (const asset of ['resources/assets/dcat/plugins/vendors.min.js', 'resources/dist/dcat/plugins/vendors.min.js']) {
+    const dom = new JSDOM('<body><div id="payload"></div><div id="modal" class="modal"><div class="modal-dialog"><div class="modal-content">test</div></div></div></body>',
+        {url: 'https://example.test/', runScripts: 'dangerously'});
+    dom.window.eval(readFileSync(root + asset, 'utf8'));
+    const jq = dom.window.jQuery;
+    assert.equal(jq.fn.jquery, '3.7.1');
+    for (const html of [
+        '<style><style /><img src=x onerror="window.securityHit=true">',
+        '<img alt="<x" title="/><img src=x onerror=window.securityHit=true>">',
+        '<option><style></option></select><img src=x onerror="window.securityHit=true"></style>',
+    ]) {
+        jq('#payload').html(html);
+        assert.equal(dom.window.document.querySelectorAll('#payload [onerror]').length, 0);
+        assert.equal(dom.window.securityHit, undefined);
+    }
+    jq.extend(true, {}, JSON.parse('{"__proto__":{"securityPolluted":true}}'));
+    assert.equal(dom.window.Object.prototype.securityPolluted, undefined);
+    jq('#modal').modal('show');
+    assert.ok(jq('#modal').hasClass('show'));
+    jq('#modal').modal('hide');
+    assert.ok(!jq('#modal').hasClass('show'));
+    dom.window.close();
+}
+console.log('PASS actual source/published vendor DOM: jQuery 3.7.1, inert CVE payloads, prototype protection and Bootstrap modal');
