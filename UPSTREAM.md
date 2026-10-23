@@ -1,15 +1,27 @@
 # Maintained Dcat Admin compatibility fork
 
-This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-admin), branch `codex/laravel13-compat`. It derives from [jqhph/dcat-admin](https://github.com/jqhph/dcat-admin) and retains the upstream MIT [LICENSE](LICENSE). It is not an official upstream release.
+This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-admin), branch `codex/laravel13-compat`. It derives from [jqhph/dcat-admin](https://github.com/jqhph/dcat-admin) and retains the upstream MIT [LICENSE](LICENSE) for Dcat code. TinyMCE 8 assets are separately licensed under GPLv2+; the package metadata records both obligations, and their complete corresponding source and notices are included. It is not an official upstream release.
 
 - Upstream branch: `2.0`
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Maintained release version: `2.2.3-patch.2`
+- Maintained release version: `2.2.3-patch.3`
 - Supported target for this fork: PHP 8.3 / Laravel 13
 
 The version identifies a compatibility patch line. Its number is not evidence that a security advisory has been resolved. The application should lock the reviewed fork commit in its Composer lock file. Keep this provenance when publishing or updating the fork.
+
+## Release 2.2.3-patch.3 — 2026-10-23
+
+- Replace TinyMCE 5.8.0 with complete official TinyMCE 8.10.0, 61 community language files, updated toolbar/language configuration, and the Dcat form/PJAX lifecycle adapter. The default is explicitly `license_key: 'gpl'`. Preserve upstream security defaults; no premium plugins are added. See [TINYMCE-8.md](TINYMCE-8.md) for behavior changes and supported APIs.
+- Ship the exact official TinyMCE source commit `38ca1054e63ee89e2887a4e38d03e22ed480eb48` as `resources/dist/dcat/plugins/tinymce/source/tinymce-8.10.0.tar.gz`, with licenses, build inputs and SHA-256 inventory. This source accompanies the runtime rather than depending on an external download offer. TinyMCE is not relicensed as MIT.
+- Protect both built-in TinyMCE and Editor.md image upload handlers with authenticated encrypted, session-bound, eight-hour storage contexts. Validate real image bytes, allowed original extensions and size before saving a random filename with content-derived extension. Existing code-side `disk()` / `imageDirectory()` and success response formats remain; old editor pages must reload. See [EDITOR-UPLOAD.md](EDITOR-UPLOAD.md).
+- Upgrade all three standalone/lazy-loaded Moment distributions to official 2.31.0, with locale/datepicker regression coverage. This does not update or certify unrelated legacy components such as moment-timezone.
+- Replace `dcat/easy-excel` and its abandoned `box/spout` transitive dependency in the built-in Grid exporter with `openspout/openspout:5.12.2-patch.1` from [cppla/openspout](https://github.com/cppla/openspout/tree/5.12.2-patch.1), reviewed commit `44147e3e0aa83db9601ba591897dd51dfe23c197`. That fork backports the current OpenSpout writer to PHP 8.3 and has its own test/maintenance gate; it is not an official OpenSpout release.
+- Preserve XLSX/ODS/CSV, selected/current/all/filter scopes, column mappings and paginated export. String cells preserve card data, leading zeros and formula-like text; CSV formula-like strings receive a leading apostrophe because CSV has no cell types. Downloads are private/no-store. Reused styles keep streaming memory bounded, and the final file plus private XML working directory are removed on success or failure without following symlinks.
+- Removing the EasyExcel dependency is a maintenance and concrete exporter-hardening change, not a claim that "abandoned" itself is a CVE. This fork does **not** provide or emulate `Dcat\EasyExcel` APIs. Extensions that use that package directly must be migrated or explicitly manage their own dependency; only Dcat's Grid export API is covered here.
+- Add actual Chromium parsing/serialization/rendering regression cases for the enabled TinyMCE paths and real-byte upload/expiry/target tests. The application additionally validates real editor upload/save/reopen/PJAX, date filtering and export UI/HTTP behavior in synthetic fixtures. Neither gate touches production or establishes universal security.
+- Prior tags `2.2.3-patch.1` and `2.2.3-patch.2` remain unchanged. A future correction receives a new commit and release tag.
 
 ## Release 2.2.3-patch.2
 
@@ -20,7 +32,7 @@ The version identifies a compatibility patch line. Its number is not evidence th
 
 ## Changes from the fixed upstream commit
 
-- Require PHP 8.3, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and Easy Excel 1.1+. Menu/permission model ordering is exercised with real SQLite tables.
+- Require PHP 8.3, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 5.12.2-patch.1 fork. Menu/permission model ordering is exercised with real SQLite tables.
 - Fix `VersionManager::getNewFileVersions()` to start after the installed version, preserving the existing behavior for a missing/unknown version. The upstream post-increment incorrectly included the current version.
 - Render JSON dump content as escaped text after JSON encoding. This covers nested data and object keys without passing arrays into `htmlspecialchars()` or altering scalar types in nested values.
 - Escape stored menu titles/icons/URLs, extension logo/homepage metadata, and grid/detail image attributes. Restrict rendered URLs to local paths or HTTP(S); image data URLs are limited to base64 raster image formats. Menu titles are text, not an HTML customization point.
@@ -35,12 +47,12 @@ From this package directory on PHP 8.3 with mbstring, sqlite3, pdo_sqlite, dom, 
 
 ```sh
 composer install --prefer-dist --no-interaction
-composer validate --strict --no-check-version
+composer validate --strict --no-check-version --no-check-all
 composer audit --abandoned=report
 composer test
 ```
 
-The explicit version identifies this maintained compatibility release; consuming applications use a VCS tag and lock the exact commit. Validation skips only Composer's recommendation to omit a version field. Dependency vulnerability checks remain enabled. `box/spout`, required by Easy Excel, is abandoned; audit reports that maintenance limitation without classifying it as a fixed security issue.
+The explicit version identifies this maintained compatibility release; consuming applications use a VCS tag and lock the exact commit. Validation skips Composer's recommendation to omit an explicit package version and its generic unbounded/exact-version recommendations (`--no-check-all`), because the reviewed OpenSpout fork release is deliberately fixed. Schema and license validation remain strict. Dependency vulnerability checks remain enabled. This patch no longer depends on EasyExcel or `box/spout`. Do not suppress advisories or abandoned-package reports from other application dependencies. Composer repository definitions are root-only: a consuming application must configure both maintained VCS repositories itself.
 
 To reproduce the maintained uploader and vendor bundles, use Node 24.15+ and the isolated, locked build tooling:
 
@@ -48,11 +60,13 @@ To reproduce the maintained uploader and vendor bundles, use Node 24.15+ and the
 npm --prefix tests/Compatibility/javascript ci --no-audit --no-fund
 npm --prefix tests/Compatibility/javascript run build
 npm --prefix tests/Compatibility/javascript test
+npm --prefix tests/Compatibility/javascript exec -- playwright install --with-deps chromium
+npm --prefix tests/Compatibility/javascript run test:browser
 ```
 
-`build.mjs` uses pinned esbuild 0.28.2 to bundle the existing uploader ES modules into `resources/dist/dcat/extra/upload.js` and its source map. It also deterministically assembles the vendor bundle from the official jQuery 3.7.1 bytes and the unchanged non-jQuery plugins, writing both the asset source and published copy. Provenance and hashes are recorded in `resources/assets/dcat/vendor/README.md`. This does not rebuild unrelated legacy webpack assets. CI verifies that rebuilding produces no diff. Publish/synchronize the complete `resources/dist` directory when deploying a new fork revision. Never copy only the PHP files.
+`build.mjs` uses pinned esbuild 0.28.2 to bundle the existing uploader ES modules into `resources/dist/dcat/extra/upload.js` and its source map. It also deterministically assembles the vendor bundle from the official jQuery 3.7.1 bytes and the unchanged non-jQuery plugins, writing both the asset source and published copy. Provenance and hashes are recorded in `resources/assets/dcat/vendor/README.md`. It verifies and synchronizes all maintained Moment/TinyMCE files, including the complete TinyMCE source archive, and builds the editor lifecycle adapter. This does not rebuild unrelated legacy webpack assets. CI verifies that rebuilding produces no diff. Publish/synchronize the complete `resources/dist` directory when deploying a new fork revision. Never copy only the PHP files.
 
-The standalone suite uses isolated SQLite and temporary file cache data. It covers version selection, nested JSON, stored image attributes, menu rendering, extension metadata, login old-input escaping, Sortable 5 ordering, and object-free menu cache round trips with roles/permissions/pivots. It does not replace the application's MariaDB/Redis, payment, queue, browser and upgrade regressions. The legacy Dusk tests remain historical source and are not the maintained test gate.
+The standalone suite uses isolated SQLite, temporary files and file cache data. The patch.3 release gate contains 24 PHP tests / 295 assertions, actual source/published DOM checks, and 21 TinyMCE browser fixtures per source/published tree (168 serialized DOM renders in total). Browser fixtures bind only to loopback and block other origins. It also tests image content/context rejection and all three export formats/scopes, string integrity and failure-path working-directory cleanup. It covers version selection, nested JSON, stored image attributes, menu rendering, extension metadata, login old-input escaping, Sortable 5 ordering, and object-free menu cache round trips with roles/permissions/pivots. It does not replace the application's MariaDB/Redis, payment, queue, browser and upgrade regressions. The legacy Dusk tests remain historical source and are not the maintained test gate.
 
 ## Advisory assessment boundary
 
@@ -70,7 +84,7 @@ Do not add blanket Composer advisory ignores because the package has a different
 ## Maintaining the fork
 
 1. Fetch upstream separately and compare against the recorded commit. Review changes rather than replacing the maintained source wholesale.
-2. Keep the MIT license and upstream attribution; record each new base commit and local compatibility/security change here.
+2. Keep the Dcat MIT license and upstream attribution, and the separate TinyMCE GPLv2+ license, notices and complete corresponding source; record each new base commit and local compatibility/security change here.
 3. Update PHP/Laravel/Sortable/Testbench constraints only with a passing standalone gate and the application's integration/browser/upgrade tests.
 4. Rebuild modified frontend sources with the locked tooling, verify the generated diff, and synchronize published assets.
 5. Publish a reviewed compatibility branch/release and update consuming applications to an exact commit. Do not move an existing release tag.

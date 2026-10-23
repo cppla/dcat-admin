@@ -2,21 +2,20 @@
 
 namespace Dcat\Admin\Grid\Exporters;
 
-use Dcat\Admin\Exception\RuntimeException;
 use Dcat\Admin\Grid;
-use Dcat\EasyExcel\Excel;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\CSV\Writer as CsvWriter;
+use OpenSpout\Writer\ODS\Options as OdsOptions;
+use OpenSpout\Writer\ODS\Writer as OdsWriter;
+use OpenSpout\Writer\WriterInterface;
+use OpenSpout\Writer\XLSX\Options as XlsxOptions;
+use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 
 class ExcelExporter extends AbstractExporter
 {
-    public function __construct($titles = [])
-    {
-        parent::__construct($titles);
-
-        if (! class_exists(Excel::class)) {
-            throw new RuntimeException('To use exporter, please install [dcat/easy-excel] first.');
-        }
-    }
-
     /**
      * {@inheritdoc}
      */
@@ -24,18 +23,121 @@ class ExcelExporter extends AbstractExporter
     {
         $filename = $this->getFilename().'.'.$this->extension;
 
-        $exporter = Excel::export();
-
-        if ($this->scope === Grid\Exporter::SCOPE_ALL) {
-            $exporter->chunk(function (int $times) {
-                return $this->buildData($times);
-            });
-        } else {
-            $exporter->data($this->buildData() ?: [[]]);
+        $path = tempnam(sys_get_temp_dir(), 'dcat-export-');
+        if ($path === false) {
+            throw new \RuntimeException('Unable to create an export file.');
         }
 
-        $exporter->headings($this->titles())->download($filename);
+        try {
+            $this->writeToFile($path);
+            // Finish writing before sending headers, and keep private exports out
+            // of shared HTTP caches. BinaryFileResponse streams from disk.
+            clearstatcache(true, $path);
+            response()->download($path, $filename, [
+                'Cache-Control' => 'private, no-store',
+                'Content-Type' => match ($this->extension) {
+                    'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    'ods' => 'application/vnd.oasis.opendocument.spreadsheet',
+                    'csv' => 'text/csv; charset=UTF-8',
+                },
+            ])->setPrivate()->deleteFileAfterSend(true)->prepare(request())->send();
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+        }
 
         exit;
+    }
+
+    protected function writeToFile(string $path): void
+    {
+        // XLSX/ODS writers also create plaintext XML files. Own their parent
+        // directory so initialization or ZIP failures cannot leave card data
+        // behind when the writer's normal cleanup does not run.
+        $workDirectory = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'dcat-export-work-'.bin2hex(random_bytes(16));
+        if (! mkdir($workDirectory, 0700)) {
+            throw new \RuntimeException('Unable to create an export working directory.');
+        }
+
+        try {
+            $writer = $this->makeWriter($workDirectory);
+            try {
+                $titles = $this->titles === false ? false : $this->titles();
+                // Reuse styles: OpenSpout registers styles by object identity.
+                // A style per cell would grow memory with multiline exports.
+                $textStyle = new Style(shouldWrapText: true);
+                $headingStyle = new Style(fontBold: true, shouldWrapText: true);
+                $writer->openToFile($path);
+                if ($titles) {
+                    $writer->addRow($this->makeRow(array_values($titles), $headingStyle));
+                }
+                foreach ($this->dataChunks() as $rows) {
+                    foreach ($rows as $row) {
+                        $values = $titles ? array_map(fn ($key) => $row[$key] ?? null, array_keys($titles)) : array_values($row);
+                        $writer->addRow($this->makeRow($values, $textStyle));
+                    }
+                }
+            } finally {
+                $writer->close();
+            }
+        } finally {
+            $this->removeWorkDirectory($workDirectory);
+        }
+    }
+
+    protected function makeWriter(string $workDirectory): WriterInterface
+    {
+        return match ($this->extension) {
+            'xlsx' => new XlsxWriter(new XlsxOptions(tempFolder: $workDirectory)),
+            'ods' => new OdsWriter(new OdsOptions(tempFolder: $workDirectory)),
+            'csv' => new CsvWriter(),
+            default => throw new \InvalidArgumentException('Unsupported export format.'),
+        };
+    }
+
+    private function removeWorkDirectory(string $directory): void
+    {
+        foreach (new \FilesystemIterator($directory, \FilesystemIterator::SKIP_DOTS) as $file) {
+            if ($file->isDir() && ! $file->isLink()) {
+                $this->removeWorkDirectory($file->getPathname());
+            } else {
+                unlink($file->getPathname());
+            }
+        }
+        rmdir($directory);
+    }
+
+    protected function dataChunks(): \Generator
+    {
+        if ($this->scope !== Grid\Exporter::SCOPE_ALL) {
+            yield $this->buildData();
+
+            return;
+        }
+        for ($page = 1; ; $page++) {
+            $rows = $this->buildData($page);
+            if (! count($rows)) {
+                break;
+            }
+            yield $rows;
+        }
+    }
+
+    protected function makeRow(array $values, Style $style): Row
+    {
+        return new Row(array_map(function ($value) use ($style) {
+            if (is_string($value)) {
+                // Never infer a formula from a product name or card string.
+                // CSV has no cell types, so prefix formula-like text there.
+                if ($this->extension === 'csv' && preg_match('/^(?:[\t\r\n]|\s*[=+@-])/u', $value)) {
+                    $value = "'".$value;
+                }
+
+                return new StringCell($value, $style);
+            }
+
+            return Cell::fromValue($value, $style);
+        }, $values));
     }
 }

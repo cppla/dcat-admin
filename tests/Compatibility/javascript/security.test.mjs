@@ -128,3 +128,89 @@ for (const asset of ['resources/assets/dcat/plugins/vendors.min.js', 'resources/
     dom.window.close();
 }
 console.log('PASS actual source/published vendor DOM: jQuery 3.7.1, inert CVE payloads, prototype protection and Bootstrap modal');
+
+for (const tree of ['assets', 'dist']) {
+    const dom = new JSDOM('<body><div style="position:relative"><input id="date"></div></body>',
+        {url: 'https://example.test/', runScripts: 'dangerously'});
+    for (const asset of ['vendors.min.js', 'moment/moment-with-locales.min.js', 'bootstrap-datetimepicker/bootstrap-datetimepicker.min.js']) {
+        dom.window.eval(readFileSync(root + `resources/${tree}/dcat/plugins/${asset}`, 'utf8'));
+    }
+    const moment = dom.window.moment, jq = dom.window.jQuery;
+    assert.equal(moment.version, '2.31.0');
+    assert.equal(moment('2026-10-22').locale('zh-cn').format('MMMM'), '十月');
+    const started = performance.now();
+    assert.equal(moment('('.repeat(20000), moment.RFC_2822, true).isValid(), false);
+    assert(performance.now() - started < 1000);
+    jq('#date').datetimepicker({format: 'YYYY-MM-DD HH:mm:ss', locale: 'zh-cn', useCurrent: false});
+    const picker = jq('#date').data('DateTimePicker');
+    picker.date('2026-10-22 12:34:56');
+    assert.equal(jq('#date').val(), '2026-10-22 12:34:56');
+    picker.show();
+    assert.equal(dom.window.document.querySelectorAll('.bootstrap-datetimepicker-widget').length, 1);
+    picker.hide();
+    picker.destroy();
+    assert.equal(jq('#date').data('DateTimePicker'), undefined);
+    dom.window.close();
+}
+console.log('PASS actual source/published Moment 2.31.0: locales, bounded invalid parsing, datepicker set/show/hide/destroy');
+
+// Exercise source and generated lifecycle adapters with real DOM/form/PJAX events.
+// The application browser suite separately runs the complete TinyMCE iframe UI.
+for (const tree of ['assets', 'dist']) {
+    const dom = new JSDOM('<body><main id="page"><form><textarea id="body"></textarea></form></main><aside id="other"></aside></body>',
+        {url: 'https://example.test/', runScripts: 'dangerously'});
+    const jq = jquery(dom.window);
+    dom.window.jQuery = jq;
+    dom.window.Dcat = {};
+    const instances = new Map();
+    let lastOptions, setupCount = 0, initCount = 0;
+    dom.window.tinymce = {
+        get: id => instances.get(id),
+        init(options) {
+            lastOptions = options;
+            const events = new Map();
+            const editor = {
+                initialized: true, removed: false, content: '', saves: 0,
+                on(names, callback) { for (const name of names.split(' ')) { events.set(name, [...(events.get(name) || []), callback]); } },
+                fire(name) { for (const callback of events.get(name) || []) callback(); },
+                save() { this.saves++; options.target.value = this.content; },
+                remove() { this.removed = true; this.fire('remove'); instances.delete(options.target.id); },
+            };
+            instances.set(options.target.id, editor);
+            options.setup(editor);
+            options.init_instance_callback(editor);
+            return Promise.resolve([editor]);
+        },
+    };
+    dom.window.eval(readFileSync(root + `resources/${tree}/dcat/extra/tinymce.js`, 'utf8'));
+    const element = dom.window.document.getElementById('body');
+    const [editor] = await dom.window.Dcat.initTinyMCE(element, {
+        selector: '#ignored', setup: () => setupCount++, init_instance_callback: () => initCount++,
+    });
+    assert.equal(lastOptions.target, element);
+    assert.equal(lastOptions.selector, undefined);
+    assert.equal(setupCount, 1);
+    assert.equal(initCount, 1);
+    editor.content = '<p>中文 retained without a blur</p>';
+    editor.fire('input');
+    assert.equal(element.value, editor.content);
+    editor.content = '<p>programmatic content before serialize</p>';
+    jq('form').trigger('form-pre-serialize');
+    assert.equal(element.value, editor.content);
+    const beforeRemove = editor.saves;
+    jq('#other').trigger('pjax:beforeReplace');
+    assert.equal(editor.removed, false);
+    jq('#page').trigger('pjax:beforeReplace');
+    assert.equal(editor.removed, true);
+    jq('form').trigger('form-pre-serialize');
+    assert.equal(editor.saves, beforeRemove);
+    const [replacement] = await dom.window.Dcat.initTinyMCE(element, {});
+    const [next] = await dom.window.Dcat.initTinyMCE(element, {});
+    assert.equal(replacement.removed, true);
+    element.remove();
+    lastOptions.init_instance_callback(next);
+    assert.equal(next.removed, true);
+    assert.equal(instances.size, 0);
+    dom.window.close();
+}
+console.log('PASS TinyMCE adapter source/dist: typed content, serialization, callbacks, PJAX scoping, re-entry and late initialization cleanup');

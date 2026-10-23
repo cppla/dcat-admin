@@ -25,7 +25,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Validate package metadata and advisories
         run: |
-          composer validate --strict --no-check-version
+          composer validate --strict --no-check-version --no-check-all
           composer audit --abandoned=report
       - name: Run maintained compatibility suite
         run: composer test
@@ -39,4 +39,8 @@ jobs:
           npm --prefix tests/Compatibility/javascript ci --no-audit --no-fund
           npm --prefix tests/Compatibility/javascript run build
           npm --prefix tests/Compatibility/javascript test
-          git diff --exit-code -- resources/assets/dcat/plugins/vendors.min.js resources/dist/dcat/plugins/vendors.min.js resources/dist/dcat/extra/upload.js resources/dist/dcat/extra/upload.js.map
+          git diff --exit-code -- resources/assets/dcat/plugins/vendors.min.js resources/dist/dcat/plugins/vendors.min.js resources/dist/dcat/plugins/moment resources/dist/dcat/plugins/tinymce resources/dist/dcat/extra/tinymce.js resources/dist/dcat/extra/upload.js resources/dist/dcat/extra/upload.js.map
+      - name: Verify TinyMCE in a loopback-only real browser
+        run: |
+          npm --prefix tests/Compatibility/javascript exec -- playwright install --with-deps chromium
+          npm --prefix tests/Compatibility/javascript run test:browser

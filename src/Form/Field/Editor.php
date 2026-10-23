@@ -3,6 +3,7 @@
 namespace Dcat\Admin\Form\Field;
 
 use Dcat\Admin\Form\Field;
+use Dcat\Admin\Support\EditorUpload;
 use Dcat\Admin\Support\Helper;
 
 /**
@@ -30,9 +31,10 @@ class Editor extends Field
             'codesample',
         ],
         'toolbar' => [
-            'undo redo | preview fullscreen | styleselect | fontsizeselect bold italic underline strikethrough forecolor backcolor | link image media blockquote removeformat codesample',
+            'undo redo | preview fullscreen | styles | fontsize bold italic underline strikethrough forecolor backcolor | link image media blockquote removeformat codesample',
             'alignleft aligncenter alignright  alignjustify| indent outdent bullist numlist table subscript superscript | code',
         ],
+        'license_key' => 'gpl',
         'min_height' => 400,
         'save_enablewhendirty' => true,
         'convert_urls' => false,
@@ -106,7 +108,7 @@ class Editor extends Field
      */
     protected function formatOptions()
     {
-        $this->options['language'] = config('app.locale');
+        $this->options['language'] = $this->editorLanguage();
         $this->options['readonly'] = ! empty($this->attributes['readonly']) || ! empty($this->attributes['disabled']);
 
         if (empty($this->options['images_upload_url'])) {
@@ -114,6 +116,32 @@ class Editor extends Field
         }
 
         return $this->options;
+    }
+
+    /** Map application locales to the bundled TinyMCE 8 community packs. */
+    protected function editorLanguage(): string
+    {
+        $locale = str_replace('_', '-', (string) ($this->options['language'] ?? config('app.locale', 'en')));
+        if (! empty($this->options['language_url'])) {
+            return $locale;
+        }
+
+        $aliases = [
+            'bg' => 'bg-BG', 'bn' => 'bn-BD', 'fr' => 'fr-FR', 'he' => 'he-IL',
+            'hu' => 'hu-HU', 'is' => 'is-IS', 'ka' => 'ka-GE', 'ko' => 'ko-KR',
+            'nb' => 'nb-NO', 'pt' => 'pt-PT', 'sl' => 'sl-SI', 'sv' => 'sv-SE',
+            'th' => 'th-TH', 'zh' => 'zh-CN',
+        ];
+        $locale = $aliases[strtolower($locale)] ?? $locale;
+        foreach (glob(__DIR__.'/../../../resources/dist/dcat/plugins/tinymce/langs/*.js') as $file) {
+            $language = basename($file, '.js');
+            if (strcasecmp($language, $locale) === 0) {
+                return $language;
+            }
+        }
+
+        // English is built in; unsupported application locales must not cause a 404.
+        return 'en';
     }
 
     /**
@@ -136,6 +164,7 @@ class Editor extends Field
                 '_token' => csrf_token(),
                 'disk'   => $this->disk,
                 'dir'    => $this->imageUploadDirectory,
+                '_upload_context' => EditorUpload::context('tinymce', $this->disk, $this->imageUploadDirectory),
             ]
         );
     }

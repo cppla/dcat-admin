@@ -16,15 +16,5 @@
 <script require="@tinymce" init="{!! $selector !!}">
     var opts = {!! admin_javascript_json($options) !!};
 
-    opts.selector = '#'+id;
-
-    if (! opts.init_instance_callback) {
-        opts.init_instance_callback = function (editor) {
-            editor.on('Change', function(e) {
-                $this.val(String(e.target.getContent()).replace('<p><br data-mce-bogus="1"></p>', '').replace('<p><br></p>', ''));
-            });
-        }
-    }
-
-    tinymce.init(opts)
+    Dcat.initTinyMCE($this[0], opts);
 </script>

@@ -4,6 +4,7 @@ namespace Dcat\Admin\Form\Field;
 
 use Dcat\Admin\Admin;
 use Dcat\Admin\Form\Field;
+use Dcat\Admin\Support\EditorUpload;
 use Dcat\Admin\Support\Helper;
 use Dcat\Admin\Support\JavaScript;
 
@@ -140,6 +141,7 @@ class Markdown extends Field
                 '_token' => csrf_token(),
                 'disk'   => $this->disk,
                 'dir'    => $this->imageUploadDirectory,
+                '_upload_context' => EditorUpload::context('markdown', $this->disk, $this->imageUploadDirectory),
             ]
         );
     }

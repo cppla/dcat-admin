@@ -1,4 +1,19 @@
-> **Maintained PHP 8.3 / Laravel 13 fork:** This repository is maintained by cppla from upstream commit `315658a8f9b079a3ff018ad386f3738869cb44bb`. See [UPSTREAM.md](UPSTREAM.md) for local changes, security assessment boundaries, supported versions and the standalone CI commands. The original upstream README below is retained for attribution and general usage; its older framework support claims do not describe this fork.
+> **Maintained PHP 8.3 / Laravel 13 fork — `2.2.3-patch.3`:** Maintained by [cppla](https://github.com/cppla/dcat-admin) from upstream commit `315658a8f9b079a3ff018ad386f3738869cb44bb`. This release upgrades TinyMCE to 8.10.0 under **GPLv2+**, validates editor image uploads, updates lazy-loaded Moment to 2.31.0, and replaces the built-in Grid exporter dependency with the maintained OpenSpout PHP 8.3 compatibility fork. Dcat's original code retains MIT licensing; the bundled TinyMCE has separate GPL obligations and includes its complete corresponding source. See [release and maintenance notes](UPSTREAM.md), [TinyMCE migration](TINYMCE-8.md) and [upload behavior](EDITOR-UPLOAD.md). The upstream README below is retained for attribution; its framework support, dependency and badge claims do not describe this fork.
+
+```sh
+composer install --prefer-dist --no-interaction
+composer validate --strict --no-check-version --no-check-all
+composer audit --abandoned=report
+composer test
+npm --prefix tests/Compatibility/javascript ci --no-audit --no-fund
+npm --prefix tests/Compatibility/javascript run build
+npm --prefix tests/Compatibility/javascript test
+npm --prefix tests/Compatibility/javascript exec -- playwright install --with-deps chromium
+npm --prefix tests/Compatibility/javascript run test:browser
+```
+
+Consuming applications must configure both VCS repositories (`cppla/dcat-admin` and `cppla/openspout`) in their own root `composer.json`; Composer does not inherit dependency repositories. Require `dcat/laravel-admin:2.2.3-patch.3`, lock the reviewed commits, and publish the **complete** `resources/dist` assets. The maintained exporter preserves Dcat's Grid export API; it does not provide the removed `Dcat\EasyExcel` API. See the compatibility boundaries below before upgrading extensions.
+
 
 
 <div align="center">
@@ -190,4 +205,4 @@ Support this project with your organization. Your logo will show up here with a 
 
 ### License
 ------------
-`dcat-admin` is licensed under [The MIT License (MIT)](LICENSE).
+The original Dcat code and maintained Dcat adapter retain [the MIT License](LICENSE). This distribution also contains TinyMCE 8.10.0 and adapted upstream security fixtures under **GPLv2 or later**. See [TinyMCE licensing and corresponding source](resources/dist/dcat/plugins/tinymce/UPSTREAM.md); the bundled editor is not covered by the Dcat MIT license.
