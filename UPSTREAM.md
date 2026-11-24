@@ -6,10 +6,16 @@ This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-a
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Maintained release version: `2.2.3-patch.4`
-- Compatibility suite targets: PHP 8.3 and PHP 8.6 with Laravel 13
+- Maintained release version: `3.0.0`
+- Compatibility suite target: PHP 8.6 with Laravel 13
 
-The version identifies a compatibility patch line. Its number is not evidence that a security advisory has been resolved. The application should lock the reviewed fork commit in its Composer lock file. Keep this provenance when publishing or updating the fork.
+The Git release tag supplies the Composer package version. Consuming applications should lock the reviewed fork commit in their Composer lock file.
+
+## Release 3.0.0 — 2026-11-24
+
+- Raise the minimum supported PHP version to 8.6 and keep Laravel 13.
+- Use the maintained [OpenSpout 6.0.0 fork](https://github.com/cppla/openspout/tree/6.0.0) for Grid exports.
+- Read the installed Composer version for the public `Admin::VERSION` constant, the displayed admin version and asset versioning.
 
 ## Release 2.2.3-patch.4 — 2026-11-24
 
@@ -38,7 +44,7 @@ The version identifies a compatibility patch line. Its number is not evidence th
 
 ## Changes from the fixed upstream commit
 
-- Require PHP 8.3, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 5.12.2-patch.1 fork. Menu/permission model ordering is exercised with real SQLite tables.
+- Require PHP 8.6, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 6.0.0 fork. Menu/permission model ordering is exercised with real SQLite tables.
 - Fix `VersionManager::getNewFileVersions()` to start after the installed version, preserving the existing behavior for a missing/unknown version. The upstream post-increment incorrectly included the current version.
 - Render JSON dump content as escaped text after JSON encoding. This covers nested data and object keys without passing arrays into `htmlspecialchars()` or altering scalar types in nested values.
 - Escape stored menu titles/icons/URLs, extension logo/homepage metadata, and grid/detail image attributes. Restrict rendered URLs to local paths or HTTP(S); image data URLs are limited to base64 raster image formats. Menu titles are text, not an HTML customization point.
@@ -49,16 +55,16 @@ The version identifies a compatibility patch line. Its number is not evidence th
 
 ## Verification and repeatable commands
 
-From this package directory on PHP 8.3 with mbstring, sqlite3, pdo_sqlite, dom, fileinfo and zip:
+From this package directory on PHP 8.6 with mbstring, sqlite3, pdo_sqlite, dom, fileinfo and zip:
 
 ```sh
 composer install --prefer-dist --no-interaction
-composer validate --strict --no-check-version --no-check-all
+composer validate --strict --no-check-all
 composer audit --abandoned=report
 composer test
 ```
 
-The explicit version identifies this maintained compatibility release; consuming applications use a VCS tag and lock the exact commit. Validation skips Composer's recommendation to omit an explicit package version and its generic unbounded/exact-version recommendations (`--no-check-all`), because the reviewed OpenSpout fork release is deliberately fixed. Schema and license validation remain strict. Dependency vulnerability checks remain enabled. This patch no longer depends on EasyExcel or `box/spout`. Do not suppress advisories or abandoned-package reports from other application dependencies. Composer repository definitions are root-only: a consuming application must configure both maintained VCS repositories itself.
+Composer resolves the package version from its Git tag. The application must configure both maintained VCS repositories in its root `composer.json` and lock the reviewed releases. The `--no-check-all` flag permits the exact OpenSpout version selected for this fork. Schema, license and advisory checks remain enabled.
 
 To reproduce the maintained uploader and vendor bundles, use Node 24.15+ and the isolated, locked build tooling:
 

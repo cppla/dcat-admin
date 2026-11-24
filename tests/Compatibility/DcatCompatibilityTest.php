@@ -2,6 +2,8 @@
 
 namespace Dcat\Admin\Tests\Compatibility;
 
+use Composer\InstalledVersions;
+use Dcat\Admin\Admin;
 use Dcat\Admin\Extend\Manager;
 use Dcat\Admin\Extend\VersionManager;
 use Dcat\Admin\Grid;
@@ -28,6 +30,11 @@ use Orchestra\Testbench\TestCase;
 
 class DcatCompatibilityTest extends TestCase
 {
+    public function testVersionMatchesTheInstalledComposerRelease(): void
+    {
+        $this->assertSame(InstalledVersions::getPrettyVersion('dcat/laravel-admin'), Admin::VERSION);
+    }
+
     protected function getPackageProviders($app)
     {
         return [\Dcat\Admin\AdminServiceProvider::class];

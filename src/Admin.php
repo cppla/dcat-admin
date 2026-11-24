@@ -3,6 +3,7 @@
 namespace Dcat\Admin;
 
 use Closure;
+use Composer\InstalledVersions;
 use Dcat\Admin\Contracts\ExceptionHandler;
 use Dcat\Admin\Contracts\Repository;
 use Dcat\Admin\Exception\InvalidArgumentException;
@@ -26,12 +27,15 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Symfony\Component\HttpFoundation\Response;
 
+// Keep the public class constant in sync with the installed Composer release.
+define(__NAMESPACE__.'\PACKAGE_VERSION', InstalledVersions::getPrettyVersion('dcat/laravel-admin'));
+
 class Admin
 {
     use HasAssets;
     use HasHtml;
 
-    const VERSION = '2.2.3-patch.3';
+    const VERSION = PACKAGE_VERSION;
 
     const SECTION = [
         // 往 <head> 标签内输入内容
