@@ -1,15 +1,21 @@
 # Maintained Dcat Admin compatibility fork
 
-This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-admin), branch `codex/laravel13-compat`. It derives from [jqhph/dcat-admin](https://github.com/jqhph/dcat-admin) and retains the upstream MIT [LICENSE](LICENSE) for Dcat code. TinyMCE 8 assets are separately licensed under GPLv2+; the package metadata records both obligations, and their complete corresponding source and notices are included. It is not an official upstream release.
+This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-admin), branch `main`. It derives from [jqhph/dcat-admin](https://github.com/jqhph/dcat-admin) and retains the upstream MIT [LICENSE](LICENSE) for Dcat code. TinyMCE 8 assets are separately licensed under GPLv2+; the package metadata records both obligations, and their complete corresponding source and notices are included. It is not an official upstream release.
 
 - Upstream branch: `2.0`
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Maintained release version: `2.2.3-patch.3`
-- Supported target for this fork: PHP 8.3 / Laravel 13
+- Maintained release version: `2.2.3-patch.4`
+- Compatibility suite targets: PHP 8.3 and PHP 8.6 with Laravel 13
 
 The version identifies a compatibility patch line. Its number is not evidence that a security advisory has been resolved. The application should lock the reviewed fork commit in its Composer lock file. Keep this provenance when publishing or updating the fork.
+
+## Release 2.2.3-patch.4 — 2026-11-24
+
+- Declare nullable parameter types explicitly in the form, grid, helpers and related classes. Optional calls and callers that pass null retain their previous behavior.
+- Remove the unused return value from the radio filter presenter constructor. Construction still normalizes and stores the supplied options.
+- Run the maintained PHP compatibility suite and lint the package source and tests on PHP 8.3 and 8.6. The browser and asset checks run once per workflow.
 
 ## Release 2.2.3-patch.3 — 2026-10-23
 
