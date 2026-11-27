@@ -1,4 +1,4 @@
-> **Dcat Admin 3.0.0 for PHP 8.6 and Laravel 13.** This [cppla fork](https://github.com/cppla/dcat-admin) uses OpenSpout 6.0.0 for Grid exports and includes TinyMCE 8.10.0, validated editor uploads and Moment 2.31.0. Dcat code retains its MIT license. TinyMCE assets include the corresponding source under GPLv2+. See the [release notes](UPSTREAM.md), [TinyMCE migration](TINYMCE-8.md) and [editor upload behavior](EDITOR-UPLOAD.md). The original upstream README follows the fork instructions below.
+> **Dcat Admin 3.0.1 for PHP 8.6 and Laravel 13.** This [cppla fork](https://github.com/cppla/dcat-admin) uses OpenSpout 6.0.0 for Grid exports and includes TinyMCE 8.10.0, validated editor uploads and Moment 2.31.0. Dcat code retains its MIT license. TinyMCE assets include the corresponding source under GPLv2+. See the [release notes](UPSTREAM.md), [TinyMCE migration](TINYMCE-8.md) and [editor upload behavior](EDITOR-UPLOAD.md). The original upstream README follows the fork instructions below.
 
 ```sh
 composer install --prefer-dist --no-interaction
@@ -12,7 +12,7 @@ npm --prefix tests/Compatibility/javascript exec -- playwright install --with-de
 npm --prefix tests/Compatibility/javascript run test:browser
 ```
 
-Consuming applications must configure both VCS repositories (`cppla/dcat-admin` and `cppla/openspout`) in their own root `composer.json`; Composer does not inherit dependency repositories. Require `dcat/laravel-admin:3.0.0`, lock the reviewed commits, and publish the **complete** `resources/dist` assets. The maintained exporter preserves Dcat's Grid export API; it does not provide the removed `Dcat\EasyExcel` API. See the compatibility boundaries below before upgrading extensions.
+Consuming applications must configure both VCS repositories (`cppla/dcat-admin` and `cppla/openspout`) in their own root `composer.json`; Composer does not inherit dependency repositories. Require `dcat/laravel-admin:3.0.1`, lock the reviewed commits, and publish the **complete** `resources/dist` assets. The maintained exporter preserves Dcat's Grid export API; it does not provide the removed `Dcat\EasyExcel` API. See the compatibility boundaries below before upgrading extensions.
 
 
 

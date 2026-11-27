@@ -50,6 +50,35 @@ class DcatCompatibilityTest extends TestCase
         $app['config']->set('app.key', 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=');
     }
 
+    public function testGridExportRetainsItsFiltersAcrossChunksWithoutDeprecations(): void
+    {
+        $role = new Role();
+        Schema::create($role->getTable(), function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+        });
+        $role->newQuery()->insert([
+            ['id' => 1, 'name' => 'export'],
+            ['id' => 2, 'name' => 'skip'],
+            ['id' => 3, 'name' => 'export'],
+        ]);
+
+        $grid = new Grid($role);
+        $grid->model()->where('name', 'export')->orderBy('id')->forPage(9, 1);
+        $driver = $grid->export()->driver()->withScope(Grid\Exporter::SCOPE_ALL);
+
+        set_error_handler(static function (int $level, string $message, string $file, int $line): never {
+            throw new \ErrorException($message, 0, $level, $file, $line);
+        }, E_DEPRECATED);
+        try {
+            $this->assertSame([1], array_column($driver->buildData(1, 1), 'id'));
+            $this->assertSame([3], array_column($driver->buildData(2, 1), 'id'));
+            $this->assertSame([], $driver->buildData(3, 1));
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public function testExtensionUpgradeExcludesInstalledVersionAndPreservesUnknownVersions()
     {
         $manager = new class(new Manager($this->app)) extends VersionManager {

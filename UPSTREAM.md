@@ -6,10 +6,14 @@ This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-a
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Maintained release version: `3.0.0`
+- Maintained release version: `3.0.1`
 - Compatibility suite target: PHP 8.6 with Laravel 13
 
 The Git release tag supplies the Composer package version. Consuming applications should lock the reviewed fork commit in their Composer lock file.
+
+## Release 3.0.1 — 2026-11-27
+
+- Declare the exporter's cached queries and remove an unused model assignment when resetting the Grid after each export chunk. This fixes both PHP 8.6 dynamic-property deprecations during filtered exports.
 
 ## Release 3.0.0 — 2026-11-24
 

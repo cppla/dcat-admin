@@ -19,6 +19,8 @@ abstract class AbstractExporter implements ExporterInterface
      */
     protected $grid;
 
+    protected ?Collection $modelQueries = null;
+
     /**
      * @var Grid\Exporter
      */
@@ -243,7 +245,7 @@ abstract class AbstractExporter implements ExporterInterface
     {
         $model = $this->grid->model();
 
-        if (empty($this->modelQueries)) {
+        if ($this->modelQueries === null) {
             $model->rejectQuery(['forPage']);
 
             $this->modelQueries = clone $model->getQueries();
