@@ -3,6 +3,7 @@
 namespace Dcat\Admin\Grid\Exporters;
 
 use Dcat\Admin\Grid;
+use Dcat\Admin\Repositories\EloquentRepository;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
@@ -72,18 +73,50 @@ class ExcelExporter extends AbstractExporter
                 if ($titles) {
                     $writer->addRow($this->makeRow(array_values($titles), $headingStyle));
                 }
-                foreach ($this->dataChunks() as $rows) {
-                    foreach ($rows as $row) {
-                        $values = $titles ? array_map(fn ($key) => $row[$key] ?? null, array_keys($titles)) : array_values($row);
-                        $writer->addRow($this->makeRow($values, $textStyle));
+                $this->withExportSnapshot(function () use ($writer, $titles, $textStyle) {
+                    foreach ($this->dataChunks() as $rows) {
+                        foreach ($rows as $row) {
+                            $values = $titles ? array_map(fn ($key) => $row[$key] ?? null, array_keys($titles)) : array_values($row);
+                            $writer->addRow($this->makeRow($values, $textStyle));
+                        }
                     }
-                }
+                });
             } finally {
                 $writer->close();
             }
         } finally {
             $this->removeWorkDirectory($workDirectory);
         }
+    }
+
+    private function withExportSnapshot(\Closure $writeRows): void
+    {
+        $repository = $this->grid?->model()->repository();
+        if ($this->scope !== Grid\Exporter::SCOPE_ALL || ! $repository instanceof EloquentRepository) {
+            $writeRows();
+
+            return;
+        }
+
+        $connection = $repository->model()->getConnection();
+        $driver = $connection->getDriverName();
+        if ($connection->transactionLevel() > 0 || ! in_array($driver, ['mysql', 'mariadb', 'pgsql', 'sqlite'], true)) {
+            // A caller-owned transaction determines its own visibility and lifetime.
+            $writeRows();
+
+            return;
+        }
+
+        if ($driver === 'mysql' || $driver === 'mariadb') {
+            // SET TRANSACTION without SESSION affects only the next transaction.
+            $connection->getPdo()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        }
+        $connection->transaction(static function () use ($connection, $driver, $writeRows) {
+            if ($driver === 'pgsql') {
+                $connection->getPdo()->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            }
+            $writeRows();
+        });
     }
 
     protected function makeWriter(string $workDirectory): WriterInterface

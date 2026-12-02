@@ -24,9 +24,12 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Fluent;
+use OpenSpout\Reader\XLSX\Reader;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class DcatCompatibilityTest extends TestCase
 {
@@ -76,6 +79,76 @@ class DcatCompatibilityTest extends TestCase
             $this->assertSame([], $driver->buildData(3, 1));
         } finally {
             restore_error_handler();
+        }
+    }
+
+    public static function changesBetweenExportPages(): array
+    {
+        return [['insert'], ['leave filter']];
+    }
+
+    #[DataProvider('changesBetweenExportPages')]
+    public function testGridExportsOneSnapshotInTheRequestedOrder(string $change): void
+    {
+        $database = tempnam(sys_get_temp_dir(), 'dcat-grid-db-');
+        $xlsx = tempnam(sys_get_temp_dir(), 'dcat-grid-xlsx-');
+        $config = ['driver' => 'sqlite', 'database' => $database, 'journal_mode' => 'WAL'];
+        config(['database.connections.export' => $config, 'database.connections.writer' => $config]);
+        try {
+            $role = (new Role())->setConnection('export');
+            $table = $role->getTable();
+            Schema::connection('export')->create($table, function (Blueprint $table) {
+                $table->increments('id');
+                $table->string('name');
+                $table->integer('priority');
+            });
+            $role->newQuery()->insert([
+                ['id' => 1, 'name' => 'show', 'priority' => 1],
+                ['id' => 2, 'name' => 'show', 'priority' => 1],
+                ['id' => 3, 'name' => 'show', 'priority' => 2],
+                ['id' => 4, 'name' => 'show', 'priority' => 2],
+                ['id' => 5, 'name' => 'hide', 'priority' => 3],
+            ]);
+            request()->query->set('_sort', ['column' => 'priority', 'type' => 'desc']);
+            $grid = new Grid($role);
+            $grid->model()->where('name', 'show')->orderByDesc('id');
+            $driver = $grid->export()->titles(['id' => 'ID'])->chunkSize(2)->driver();
+            $changed = false;
+            $driver->withScope(Grid\Exporter::SCOPE_ALL)->rows(function ($rows) use (&$changed, $change, $table) {
+                if (! $changed) {
+                    $changed = true;
+                    $writer = DB::connection('writer')->table($table);
+                    if ($change === 'insert') {
+                        $writer->insert(['id' => 6, 'name' => 'show', 'priority' => 3]);
+                    } else {
+                        $writer->where('id', 3)->update(['name' => 'hide']);
+                    }
+                }
+
+                return $rows;
+            });
+
+            (new \ReflectionMethod($driver, 'writeToFile'))->invoke($driver, $xlsx);
+            $this->assertTrue($changed);
+            $this->assertSame(0, $role->getConnection()->transactionLevel());
+            $reader = new Reader();
+            $reader->open($xlsx);
+            try {
+                $values = [];
+                foreach ($reader->getSheetIterator() as $sheet) {
+                    foreach ($sheet->getRowIterator() as $row) {
+                        $values[] = $row->toArray()[0];
+                    }
+                }
+                $this->assertSame(['ID', 3, 4, 1, 2], $values);
+            } finally {
+                $reader->close();
+            }
+        } finally {
+            DB::purge('writer');
+            DB::purge('export');
+            unlink($database);
+            unlink($xlsx);
         }
     }
 

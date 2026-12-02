@@ -168,24 +168,32 @@ import AddUploadedFile from './Upload/AddUploadedFile'
                 });
             }
 
-            // 拖拽时不接受 js, txt 文件。
-            _this.uploader.on('dndAccept', function (items) {
-                var denied = false,
-                    len = items.length,
-                    i = 0,
-                    // 修改js类型
-                    unAllowed = 'text/plain;application/javascript ';
-
-                for (; i < len; i++) {
-                    // 如果在列表里面
-                    if (~unAllowed.indexOf(items[i].type)) {
-                        denied = true;
-                        break;
+            const accept = [].concat(options.upload.accept || []);
+            // Filenames can be hidden until drop. Let WebUploader check extension
+            // rules as each file enters the queue, just as it does for the picker.
+            if (accept.length && accept.every(rule => rule.mimeTypes && !rule.extensions)) {
+                const mimeTypes = accept.map(rule => rule.mimeTypes).join(',').toLowerCase()
+                    .split(',').map(type => type.trim());
+                const acceptsType = mimeType => {
+                    const type = (mimeType || '').toLowerCase();
+                    if (!type || type === 'application/octet-stream') {
+                        return true;
                     }
-                }
+                    return mimeTypes.some(allowed => allowed === '*' || allowed === '*/*' || allowed === type ||
+                        (allowed.endsWith('/*') && type.startsWith(allowed.slice(0, -1))));
+                };
 
-                return !denied;
-            });
+                uploader.on('dndAccept', items => !items.length ||
+                    Array.from(items).some(item => item.kind !== 'string' && acceptsType(item.type)));
+                // The queue's native check only reads extensions. Check MIME-only
+                // rules per file so one allowed item cannot admit a whole batch.
+                uploader.on('beforeFileQueued', file => {
+                    if (!acceptsType(file.type)) {
+                        uploader.trigger('error', 'Q_TYPE_DENIED', file);
+                        return false;
+                    }
+                });
+            }
 
             // 进度条更新
             uploader.onUploadProgress = function (file, percentage) {

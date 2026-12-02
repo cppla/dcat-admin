@@ -3,6 +3,8 @@
 namespace Dcat\Admin\Grid\Exporters;
 
 use Dcat\Admin\Grid;
+use Dcat\Admin\Repositories\EloquentRepository;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -251,7 +253,26 @@ abstract class AbstractExporter implements ExporterInterface
             $this->modelQueries = clone $model->getQueries();
         }
 
-        $model->setQueries($this->modelQueries);
+        $model->setQueries(clone $this->modelQueries);
+
+        if ($this->scope === Grid\Exporter::SCOPE_ALL && $model->repository() instanceof EloquentRepository) {
+            $record = $model->repository()->model();
+            // The repository applies the user's sort after the filters. Append the
+            // primary key at execution time so equal sort values have a stable order.
+            $model->beforeQuery(static function (Builder $query) use ($record) {
+                if ($query->from !== $record->getTable() || $query->groups || $query->distinct || $query->unions) {
+                    return;
+                }
+
+                $key = $record->getQualifiedKeyName();
+                foreach ($query->orders ?? [] as $order) {
+                    if (in_array($order['column'] ?? null, [$key, $record->getKeyName()], true)) {
+                        return;
+                    }
+                }
+                $query->orderBy($key);
+            });
+        }
 
         return $model;
     }

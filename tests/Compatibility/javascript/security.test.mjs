@@ -103,6 +103,58 @@ for (const image of [true, false]) {
 console.log('PASS: stored and new upload names/URLs remain data; executable download schemes blocked; generated bundle loads.');
 window.close();
 
+// Exercise the drag-enter decision and the queue used by both drop and picker.
+{
+    const dom = new JSDOM('<div id="upload"><div class="web-uploader"><div class="queueList"></div></div></div>', {
+        url: 'https://example.test/', runScripts: 'outside-only',
+    });
+    const browser = dom.window;
+    browser.Dcat = {helpers: {random: () => 'test', len: value => Object.keys(value).length},
+        Translator: () => ({trans: key => key}), error() {}};
+    for (const asset of ['plugins/vendors.min.js', 'plugins/webuploader/webuploader.min.js', 'extra/upload.js']) {
+        browser.eval(readFileSync(root + 'resources/dist/dcat/' + asset, 'utf8'));
+    }
+    async function createUploader(accept) {
+        const field = browser.Dcat.Uploader({selector: '#upload', upload: {accept, runtimeOrder: 'html5', formData: {}}});
+        field.build();
+        await new Promise(resolve => field.uploader.once('ready', resolve));
+        return field.uploader;
+    }
+    const item = type => ({kind: 'file', type});
+    const text = await createUploader({extensions: 'txt'});
+    assert.ok(text.trigger('dndAccept', [item('text/plain')]));
+    assert.ok(text.trigger('dndAccept', [item('')]));
+    const errors = [];
+    text.on('error', code => errors.push(code));
+    // Observe the real queue without rendering its thumbnail and status controls.
+    text.onFileQueued = () => {};
+    text.addFiles([
+        new browser.File(['one'], 'other.png', {type: 'image/png'}),
+        new browser.File(['two'], 'codes.TXT', {type: ''}),
+        new browser.File(['three'], 'more.txt', {type: 'text/plain'}),
+    ]);
+    assert.deepEqual(Array.from(text.getFiles(), file => file.name), ['codes.TXT', 'more.txt']);
+    assert.deepEqual(errors, ['Q_TYPE_DENIED']);
+    const image = await createUploader({mimeTypes: 'image/*'});
+    assert.equal(image.trigger('dndAccept', [item('text/plain')]), false);
+    assert.ok(image.trigger('dndAccept', [item('text/plain'), item('image/png')]));
+    assert.ok(image.trigger('dndAccept', [item('application/octet-stream')]));
+    assert.ok(image.trigger('dndAccept', [item('')]));
+    assert.ok(image.trigger('dndAccept', []));
+    const imageErrors = [];
+    image.on('error', (code, file) => imageErrors.push([code, file.name]));
+    image.onFileQueued = () => {};
+    image.addFiles([
+        new browser.File(['text'], 'note.txt', {type: 'text/plain'}),
+        new browser.File(['image'], 'photo.png', {type: 'image/png'}),
+        new browser.File(['unknown'], 'untyped.test', {type: ''}),
+    ]);
+    assert.deepEqual(Array.from(image.getFiles(), file => file.name), ['photo.png', 'untyped.test']);
+    assert.deepEqual(imageErrors, [['Q_TYPE_DENIED', 'note.txt']]);
+    dom.window.close();
+}
+console.log('PASS: uploader accepts TXT drops and defers unknown types to the configured file checks');
+
 // Exercise the actual maintained vendor bundle, not the npm test helper alone.
 for (const asset of ['resources/assets/dcat/plugins/vendors.min.js', 'resources/dist/dcat/plugins/vendors.min.js']) {
     const dom = new JSDOM('<body><div id="payload"></div><div id="modal" class="modal"><div class="modal-dialog"><div class="modal-content">test</div></div></div></body>',
