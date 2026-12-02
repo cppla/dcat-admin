@@ -6,10 +6,16 @@ This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-a
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Maintained release version: `3.0.1`
+- Maintained release version: `3.0.2`
 - Compatibility suite target: PHP 8.6 with Laravel 13
 
 The Git release tag supplies the Composer package version. Consuming applications should lock the reviewed fork commit in their Composer lock file.
+
+## Release 3.0.2 — 2026-12-02
+
+- Update the self-hosted TinyMCE editor to 8.11.0, including DOMPurify 3.4.17 and the corresponding source archive.
+- Update the jQuery bundled with the admin panel to 3.8.0.
+- Require OpenSpout 6.0.1, which includes fixes for worksheet iteration and shared-string parsing.
 
 ## Release 3.0.1 — 2026-11-27
 
@@ -48,7 +54,7 @@ The Git release tag supplies the Composer package version. Consuming application
 
 ## Changes from the fixed upstream commit
 
-- Require PHP 8.6, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 6.0.0 fork. Menu/permission model ordering is exercised with real SQLite tables.
+- Require PHP 8.6, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 6.0.1 fork. Menu/permission model ordering is exercised with real SQLite tables.
 - Fix `VersionManager::getNewFileVersions()` to start after the installed version, preserving the existing behavior for a missing/unknown version. The upstream post-increment incorrectly included the current version.
 - Render JSON dump content as escaped text after JSON encoding. This covers nested data and object keys without passing arrays into `htmlspecialchars()` or altering scalar types in nested values.
 - Escape stored menu titles/icons/URLs, extension logo/homepage metadata, and grid/detail image attributes. Restrict rendered URLs to local paths or HTTP(S); image data URLs are limited to base64 raster image formats. Menu titles are text, not an HTML customization point.
@@ -80,7 +86,7 @@ npm --prefix tests/Compatibility/javascript exec -- playwright install --with-de
 npm --prefix tests/Compatibility/javascript run test:browser
 ```
 
-`build.mjs` uses pinned esbuild 0.28.2 to bundle the existing uploader ES modules into `resources/dist/dcat/extra/upload.js` and its source map. It also deterministically assembles the vendor bundle from the official jQuery 3.7.1 bytes and the unchanged non-jQuery plugins, writing both the asset source and published copy. Provenance and hashes are recorded in `resources/assets/dcat/vendor/README.md`. It verifies and synchronizes all maintained Moment/TinyMCE files, including the complete TinyMCE source archive, and builds the editor lifecycle adapter. This does not rebuild unrelated legacy webpack assets. CI verifies that rebuilding produces no diff. Publish/synchronize the complete `resources/dist` directory when deploying a new fork revision. Never copy only the PHP files.
+`build.mjs` uses pinned esbuild 0.28.2 to bundle the existing uploader ES modules into `resources/dist/dcat/extra/upload.js` and its source map. It also deterministically assembles the vendor bundle from the official jQuery 3.8.0 bytes and the unchanged non-jQuery plugins, writing both the asset source and published copy. Provenance and hashes are recorded in `resources/assets/dcat/vendor/README.md`. It verifies and synchronizes all maintained Moment/TinyMCE files, including the complete TinyMCE source archive, and builds the editor lifecycle adapter. This does not rebuild unrelated legacy webpack assets. CI verifies that rebuilding produces no diff. Publish/synchronize the complete `resources/dist` directory when deploying a new fork revision. Never copy only the PHP files.
 
 The standalone suite uses isolated SQLite, temporary files and file cache data. The patch.3 release gate contains 24 PHP tests / 295 assertions, actual source/published DOM checks, and 21 TinyMCE browser fixtures per source/published tree (168 serialized DOM renders in total). Browser fixtures bind only to loopback and block other origins. It also tests image content/context rejection and all three export formats/scopes, string integrity and failure-path working-directory cleanup. It covers version selection, nested JSON, stored image attributes, menu rendering, extension metadata, login old-input escaping, Sortable 5 ordering, and object-free menu cache round trips with roles/permissions/pivots. It does not replace the application's MariaDB/Redis, payment, queue, browser and upgrade regressions. The legacy Dusk tests remain historical source and are not the maintained test gate.
 

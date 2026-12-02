@@ -68,7 +68,8 @@ const server = http.createServer((req, res) => {
             page.on('dialog', dialog => { errors.push('Unexpected dialog'); return dialog.dismiss(); });
             await page.goto(origin + '/?tree=' + tree);
             await page.evaluate(() => window.__ready);
-            assert.equal(await page.evaluate(() => tinymce.majorVersion + '.' + tinymce.minorVersion), '8.10.0');
+            const version = await page.evaluate(() => tinymce.majorVersion + '.' + tinymce.minorVersion);
+            assert.equal(version, '8.11.0');
             assert.equal(await page.evaluate(() => tinymce.get('body').options.get('language')), 'zh-CN');
             assert.equal(await page.evaluate(() => typeof tinymce.get('body').plugins.media), 'object');
             for (const [name, html] of cases) {
@@ -109,7 +110,7 @@ const server = http.createServer((req, res) => {
             });
             assert.match(safe, /<strong>中文 retained<\/strong>/);
             assert.match(safe, /href="\/safe"/);
-            results.push({tree, version:'8.10.0', cases:cases.length, serializedRenders:cases.length * 4, hits:0});
+            results.push({tree, version, cases:cases.length, serializedRenders:cases.length * 4, hits:0});
             await page.close();
         }
         assert.deepEqual(errors, []);

@@ -109,7 +109,7 @@ for (const asset of ['resources/assets/dcat/plugins/vendors.min.js', 'resources/
         {url: 'https://example.test/', runScripts: 'dangerously'});
     dom.window.eval(readFileSync(root + asset, 'utf8'));
     const jq = dom.window.jQuery;
-    assert.equal(jq.fn.jquery, '3.7.1');
+    assert.equal(jq.fn.jquery, '3.8.0');
     for (const html of [
         '<style><style /><img src=x onerror="window.securityHit=true">',
         '<img alt="<x" title="/><img src=x onerror=window.securityHit=true>">',
@@ -127,7 +127,7 @@ for (const asset of ['resources/assets/dcat/plugins/vendors.min.js', 'resources/
     assert.ok(!jq('#modal').hasClass('show'));
     dom.window.close();
 }
-console.log('PASS actual source/published vendor DOM: jQuery 3.7.1, inert CVE payloads, prototype protection and Bootstrap modal');
+console.log('PASS actual source/published vendor DOM: jQuery 3.8.0, inert CVE payloads, prototype protection and Bootstrap modal');
 
 for (const tree of ['assets', 'dist']) {
     const dom = new JSDOM('<body><div style="position:relative"><input id="date"></div></body>',
