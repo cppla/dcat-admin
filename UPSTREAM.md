@@ -6,10 +6,14 @@ This package is maintained in [cppla/dcat-admin](https://github.com/cppla/dcat-a
 - Upstream commit: `315658a8f9b079a3ff018ad386f3738869cb44bb`
 - Source archive: https://codeload.github.com/jqhph/dcat-admin/tar.gz/315658a8f9b079a3ff018ad386f3738869cb44bb
 - Archive SHA-256: `976eaa9536288a31bb1b3171fa327bdb509b7e841f8ea57306817da495cdc11e`
-- Maintained release version: `3.0.2`
+- Maintained release version: `3.0.3`
 - Compatibility suite target: PHP 8.6 with Laravel 13
 
 The Git release tag supplies the Composer package version. Consuming applications should lock the reviewed fork commit in their Composer lock file.
+
+## Release 3.0.3 — 2026-12-02
+
+- Pin Grid exports to [OpenSpout 6.0.2](https://github.com/cppla/openspout/tree/6.0.2), which uses integer arithmetic to generate spreadsheet column letters.
 
 ## Release 3.0.2 — 2026-12-02
 
@@ -54,7 +58,7 @@ The Git release tag supplies the Composer package version. Consuming application
 
 ## Changes from the fixed upstream commit
 
-- Require PHP 8.6, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 6.0.1 fork. Menu/permission model ordering is exercised with real SQLite tables.
+- Require PHP 8.6, Laravel 13, Spatie Eloquent Sortable 5.0.1+ and the maintained OpenSpout 6.0.2 fork. Menu/permission model ordering is exercised with real SQLite tables.
 - Fix `VersionManager::getNewFileVersions()` to start after the installed version, preserving the existing behavior for a missing/unknown version. The upstream post-increment incorrectly included the current version.
 - Render JSON dump content as escaped text after JSON encoding. This covers nested data and object keys without passing arrays into `htmlspecialchars()` or altering scalar types in nested values.
 - Escape stored menu titles/icons/URLs, extension logo/homepage metadata, and grid/detail image attributes. Restrict rendered URLs to local paths or HTTP(S); image data URLs are limited to base64 raster image formats. Menu titles are text, not an HTML customization point.
